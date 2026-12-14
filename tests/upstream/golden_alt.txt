@@ -43,7 +43,7 @@ SELECT COUNT(order_id),,
   FROM orders
 
  WHERE status = 'active'
-   AND amount > 100 -- minimum filter;
+   AND amount > 100; -- minimum filter
 
 -- ─── 2. JOINs: align_join_on + strip_inner_outer ─────────────────────────────
 -- With strip_inner_outer=on: INNER JOIN → JOIN, LEFT OUTER JOIN → LEFT JOIN

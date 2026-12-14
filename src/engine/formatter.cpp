@@ -1278,6 +1278,11 @@ static std::string postprocess(const std::string& text) {
     }
 
     // Semicolon positioning
+    // macOS port: all three modes skip comments and quoted literals (a ';'
+    // inside 'a;b' or a comment is text, not a terminator), and SameLine
+    // puts the ';' before a trailing -- comment instead of inside it, which
+    // used to merge the statement with the next one. A ';' after a line that
+    // is only a comment stays on its own line.
     std::string result = join_lines(out);
     switch (g_settings.semi_pos) {
     case SemicolonPos::Preserve:
@@ -1285,15 +1290,32 @@ static std::string postprocess(const std::string& text) {
     case SemicolonPos::SameLine: {
         // Move standalone semicolons onto previous line
         std::string tmp; tmp.reserve(result.size());
-        for (size_t pos = 0; pos < result.size(); ++pos) {
+        size_t line_start = 0;                         // in tmp
+        size_t line_comment = std::string::npos;       // in tmp: "--" on this line
+        for (size_t pos = 0; pos < result.size(); ) {
+            if (result[pos] == '-' && pos + 1 < result.size() && result[pos + 1] == '-')
+                line_comment = tmp.size();
+            if (copy_verbatim_run(result, pos, tmp)) continue;
             if (result[pos] == '\n') {
                 size_t j = pos + 1;
                 while (j < result.size() && (result[j]==' '||result[j]=='\t')) ++j;
                 if (j < result.size() && result[j] == ';') {
-                    tmp += ';'; pos = j; continue; // skip the newline, consume ';'
+                    if (line_comment == std::string::npos) {
+                        tmp += ';'; pos = j + 1; continue; // skip the newline, consume ';'
+                    }
+                    size_t code_end = line_comment;
+                    while (code_end > line_start && (tmp[code_end-1]==' '||tmp[code_end-1]=='\t')) --code_end;
+                    if (code_end > line_start) {
+                        tmp.insert(code_end, 1, ';');
+                        pos = j + 1; continue;
+                    }
                 }
+                tmp += '\n'; ++pos;
+                line_start = tmp.size();
+                line_comment = std::string::npos;
+                continue;
             }
-            tmp += result[pos];
+            tmp += result[pos++];
         }
         result = tmp;
         break;
@@ -1302,6 +1324,9 @@ static std::string postprocess(const std::string& text) {
         // Move inline semicolons onto their own line
         std::string tmp; tmp.reserve(result.size());
         for (size_t pos = 0; pos < result.size(); ++pos) {
+            if (size_t n = verbatim_run_len(result, pos)) {
+                tmp.append(result, pos, n); pos += n - 1; continue;
+            }
             if (result[pos] == ';') {
                 // Remove spaces before the semicolon on this line, put semicolon on new line
                 while (!tmp.empty() && tmp.back() == ' ') tmp.pop_back();
@@ -1319,6 +1344,9 @@ static std::string postprocess(const std::string& text) {
     case SemicolonPos::Remove: {
         std::string tmp; tmp.reserve(result.size());
         for (size_t pos = 0; pos < result.size(); ++pos) {
+            if (size_t n = verbatim_run_len(result, pos)) {
+                tmp.append(result, pos, n); pos += n - 1; continue;
+            }
             if (result[pos] == ';') {
                 while (!tmp.empty() && tmp.back() == ' ') tmp.pop_back();
                 while (pos+1 < result.size() && result[pos+1] == ' ') ++pos;
@@ -1820,10 +1848,22 @@ static std::string add_semicolons(const std::string& sql) {
         nullptr
     };
 
-    auto ends_with_semi = [](const std::string& line) {
-        for (int i = (int)line.size() - 1; i >= 0; --i)
-            if (line[i] != ' ' && line[i] != '\t') return line[i] == ';';
-        return false;
+    // macOS port: the end of a line's code, before a trailing -- comment, so
+    // a ';' is looked for and added there and never inside the comment.
+    auto code_end = [](const std::string& line) -> size_t {
+        size_t end = line.size();
+        for (size_t i = 0; i < line.size(); ) {
+            if (line[i] == '-' && i + 1 < line.size() && line[i + 1] == '-') { end = i; break; }
+            size_t n = verbatim_run_len(line, i);
+            i += n ? n : 1;
+        }
+        while (end > 0 && (line[end - 1] == ' ' || line[end - 1] == '\t')) --end;
+        return end;
+    };
+
+    auto ends_with_semi = [&](const std::string& line) {
+        size_t end = code_end(line);
+        return end > 0 && line[end - 1] == ';';
     };
 
     auto is_stmt_start = [&](const std::string& line) -> bool {
@@ -1861,8 +1901,9 @@ static std::string add_semicolons(const std::string& sql) {
             out.insert(out.begin() + (ptrdiff_t)last_content + 1, ";");
         } else {
             std::string& l = out[last_content];
-            while (!l.empty() && (l.back() == ' ' || l.back() == '\t')) l.pop_back();
-            l += ';';
+            size_t end = code_end(l);
+            if (l.find_first_not_of(" \t", end) == std::string::npos) { l.resize(end); l += ';'; }
+            else l.insert(end, 1, ';');
         }
         last_content = std::string::npos;
         in_stmt = false;
