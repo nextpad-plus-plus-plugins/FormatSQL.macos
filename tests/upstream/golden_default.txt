@@ -1,0 +1,542 @@
+-- ─── 0. Conversion test: quotes and numbers ──────────────────────────
+-- Quotes → use Convert > Quotes to switch between single, double and backticks
+-- Numbers → use Convert > Number format to switch between NL/EN style
+
+select "product_name"
+     , `customer_name`
+     , 'order_status'
+     , 1.234.567
+     , 89 as amount_nl
+     , 1
+     , 234
+     , 567.89 as amount_en
+  from orders
+ where status = "active"
+   and price > 1.000,00
+   and name != `unknown`
+
+-- ═══════════════════════════════════════════════════════════════════════════════
+-- FormatSQL test queries
+-- Usage: open in Notepad++, press Format SQL (Ctrl+Alt+F) and compare output
+-- ═══════════════════════════════════════════════════════════════════════════════
+
+-- ─── 1. Basic query: kw_case + fn_case + split_cols + comma_pos ────────────────
+-- Expected with default settings (kw_lower, split, comma before):
+--   select count(order_id)
+--        , sum(amount)
+--        , customer_name
+--        , order_date
+--     from orders
+--    where status = 'active'
+--      and amount > 100
+
+-- this is a standalone comment line that strip_comments should remove entirely
+select count(order_id)
+     , sum(amount)
+     , customer_name -- totals per customer
+     , order_date
+  from orders
+ where status = 'active'
+   and amount > 100 -- minimum filter
+
+-- ─── 2. JOINs: align_join_on + strip_inner_outer ─────────────────────────────
+-- With strip_inner_outer=on: INNER JOIN → JOIN, LEFT OUTER JOIN → LEFT JOIN
+-- With align_join_on=on: ON/AND aligned under the end of the JOIN keyword
+
+select o.order_id
+     , c.name
+     , p.product_name
+  from orders as o
+  join customers as c
+    on c.customer_id = o.customer_id
+   and c.active = 1
+  left join order_lines as ol
+         on ol.order_id = o.order_id
+  left join products as p
+         on p.product_id = ol.product_id
+ where o.status = 'active'
+
+-- ─── 3. Column aliases: alias_op + alias_case ────────────────────────────────
+-- With alias_op=Add + alias_case=lowercase:
+--   select count(order_id) as order_count  (AS added or kept, lowercase)
+-- With alias_op=Remove: AS removed
+-- With alias_op=Preserve: unchanged
+
+select count(order_id) as order_count
+     , sum(amount) as total_amount
+     , customer_name as cust_name
+     , order_date
+  from orders
+
+-- ─── 4. CASE statements: case_stmt ───────────────────────────────────────────
+-- Expand: WHEN/ELSE/END each on their own line
+-- Inline: everything on one line
+-- Preserve: leave unchanged
+
+select order_id
+     , case when status = 'active'
+            then 'Active'
+            when status = 'pending'
+            then 'Processing'
+            else 'Unknown'
+       end as status_label
+     , case when amount > 1000
+            then 'Large'
+            when amount > 100
+            then 'Medium'
+            else 'Small'
+       end as size
+  from orders
+
+-- ─── 5. Semicolons: semi_pos ─────────────────────────────────────────────────
+-- SameLine: semicolon directly after the last line
+-- OwnLine: semicolon on its own line
+-- Remove: remove the semicolon
+-- Preserve: unchanged
+
+select customer_id
+     , name
+  from customers;
+
+select order_id
+     , amount
+  from orders
+ where customer_id = 1;
+
+-- ─── 6. Spacing operators: spc_operators ─────────────────────────────────────
+-- Add: spaces around =, <, >, <=, >=, <>, !=
+-- Remove: remove spaces around operators
+-- Preserve: unchanged
+
+select *
+  from orders
+ where amount >= 100
+   and status = 'active'
+   and order_date <= '2024-12-31'
+   and customer_id <> 99
+
+-- ─── 7. Blank lines: blank_between + max_blank ────────────────────────────────
+-- blank_between=on: blank line before each clause
+-- max_blank=1: at most 1 blank line between statements
+
+select a.id
+     , a.name
+  from table_a as a
+ where a.active = 1
+
+select b.id
+     , b.description
+  from table_b as b
+ where b.status = 'active'
+
+-- ─── 8. Subquery in FROM clause ────────────────────────────────────────────
+-- The SELECT inside the subquery should also be formatted
+
+select *
+  from (select customer_id
+             , sum(amount) as total
+          from orders
+         group by customer_id) t
+ where t.total > 500
+
+-- ─── 8b. Subquery in WHERE clause (IN) ─────────────────────────────────────
+
+select order_id
+     , amount
+  from orders
+ where customer_id in (select customer_id
+                         from customers
+                        where active = 1)
+   and amount > 100
+
+-- ─── 9. CTEs (cte_nl / cte_indent not implemented) ──────────────────────
+-- CTE formatting is currently not adjusted
+
+with active_customers as (
+select customer_id
+     , name
+  from customers
+ where active = 1
+), large_orders as (
+select customer_id
+     , sum(amount) as total
+  from orders
+ group by customer_id
+having sum(amount) > 1000
+)
+select c.name
+     , o.total
+  from active_customers as c
+  join large_orders as o
+    on o.customer_id = c.customer_id
+
+-- ─── 10. Function casing: fn_case ──────────────────────────────────────────────
+-- fn_case=Lowercase: all functions lowercase (count, sum, coalesce, ...)
+-- fn_case=Uppercase: COUNT, SUM, COALESCE, ...
+-- fn_case=Preserve: keep original casing
+-- Note: only identifiers followed by ( are treated as functions
+
+select coalesce(phone, email, 'unknown') as contact
+     , upper(name) as name_upper
+     , trim(description) as clean_desc
+     , nvl(discount, 0) as disc
+     , row_number() over (partition by customer_id
+                          order by order_date desc) as rn
+  from orders
+
+-- ─── 11. Kw_case=Preserve: keep original casing ────────────────────
+-- With kw_case=Preserve, SELECT, FROM, WHERE etc. remain unchanged
+
+select order_id
+     , customer_name
+  from orders
+ where status = 'active'
+ order by order_date desc
+
+-- ─── 12. Combination: everything at once ──────────────────────────────────────
+
+select o.order_id
+     , c.name as cust
+     , case when o.amount > 1000
+            then 'LARGE'
+            else 'SMALL'
+       end as size
+     , count(ol.line_id) as lines
+  from orders as o
+  join customers as c
+    on c.customer_id = o.customer_id
+  left join order_lines as ol
+         on ol.order_id = o.order_id
+ where o.status = 'active'
+   and o.order_date >= '2024-01-01'
+ group by o.order_id
+        , c.name
+        , o.amount
+ order by o.order_id;
+
+-- ─── 13. INSERT: column list + VALUES ─────────────────────────────────────────
+-- Expected:
+--   insert into orders (customer_id
+--                     , product_id
+--                     , quantity
+--                     , price
+--                     , status)
+--   values ( 1
+--          , 42
+--          , 3
+--          , 19.99
+--          , 'pending'
+--          )
+
+insert into orders (customer_id
+                  , product_id
+                  , quantity
+                  , price
+                  , status)
+values ( 1
+       , 42
+       , 3
+       , 19.99
+       , 'pending'
+       )
+
+-- ─── 13b. INSERT ... SELECT (insert from select) ─────────────────────────────
+-- Expected:
+--   insert into order_archive (order_id
+--                            , customer_id
+--                            , amount
+--                            , status)
+--   select order_id
+--        , customer_id
+--        , amount
+--        , status
+--     from orders
+--    where status = 'completed'
+--      and order_date < '2024-01-01'
+
+insert into order_archive (order_id
+                         , customer_id
+                         , amount
+                         , status)
+select order_id
+     , customer_id
+     , amount
+     , status
+  from orders
+ where status = 'completed'
+   and order_date < '2024-01-01'
+
+-- ─── 14. UPDATE: SET columns and WHERE ───────────────────────────────────────
+-- Expected:
+--   update orders
+--      set status = 'shipped'
+--        , shipped_date = '2024-01-15'
+--        , tracking_number = 'TRACK123'
+--    where order_id = 42
+--      and customer_id = 1
+
+update orders
+   set status = 'shipped'
+     , shipped_date = '2024-01-15'
+     , tracking_number = 'TRACK123'
+ where order_id = 42
+   and customer_id = 1
+
+-- ─── 14b. UPDATE with subquery in WHERE ───────────────────────────────────────
+
+update products
+   set price = price * 1.1
+ where category_id in (select id
+                         from categories
+                        where premium = 1)
+
+-- ─── 15. No-format pragma ────────────────────────────────────────────────────
+-- Everything between @formatter:off and @formatter:on stays unchanged
+-- @formatter:off
+SELECT a,b,c FROM t WHERE x=1 AND y=2
+-- @formatter:on
+
+select d
+     , e
+  from other_table
+ where y = 2
+
+-- ─── 16. DELETE ──────────────────────────────────────────────────────────────
+-- Expected:
+--   delete from orders
+--    where status = 'cancelled'
+--      and order_date < '2024-01-01'
+
+delete from orders
+ where status = 'cancelled'
+   and order_date < '2024-01-01'
+
+-- ─── 17. CREATE TABLE ────────────────────────────────────────────────────────
+-- Expected: column definitions expanded, aligned under the first column
+
+create table products (product_id int not null
+                     , name varchar(100) not null
+                     , price decimal(10,2)
+                     , category_id int
+                     , status varchar(20) default 'active')
+
+-- ─── 17b. CREATE VIEW ────────────────────────────────────────────────────────
+-- Expected: SELECT on its own lines after the AS
+
+create view active_orders as
+select order_id
+     , customer_id
+     , amount
+  from orders
+ where status = 'active'
+
+-- ─── 17c. CREATE OR REPLACE VIEW ─────────────────────────────────────────────
+-- Expected: 'or' is not split off separately, thanks to "create or replace" being treated as a combined keyword
+
+create or replace view active_orders as
+select order_id
+     , customer_id
+     , amount
+  from orders
+ where status = 'active'
+
+-- ─── 18. DROP ────────────────────────────────────────────────────────────────
+-- Expected: drop table/view/index without extra indentation
+
+drop table if exists order_archive
+
+drop view active_orders
+
+-- ─── 19. Window functions ─────────────────────────────────────────────────────
+-- Expected: no space after OVER (, PARTITION BY / ORDER BY / frame each on their
+-- own line aligned under the first token, and the closing ) attached to the end
+-- of the last line (no leading space) followed by AS <alias>:
+--
+--   , row_number() over (partition by customer_id
+--                        order by order_date desc) as rn
+
+select customer_id
+     , order_id
+     , amount
+     , row_number() over (partition by customer_id
+                          order by order_date desc) as rn
+     , sum(amount) over (partition by customer_id
+                         order by order_date
+                         rows between unbounded preceding and current row) as running_total
+     , dense_rank() over (order by amount desc) as rnk
+  from orders
+
+-- ─── 20. Alias alignment ─────────────────────────────────────────────────────
+-- Settings > Columns > checkbox "Align AS keywords in SELECT lists" ON
+-- Expected: all AS keywords in the block aligned to the widest expression.
+--
+--   select customer_id            as cust_id
+--        , name                   as cust_name
+--        , coalesce(phone, email) as contact
+--        , order_date             as first_order
+--     from customers
+
+select customer_id as cust_id
+     , name as cust_name
+     , coalesce(phone, email) as contact
+     , order_date as first_order
+  from customers
+
+-- ─── 21. IN list wrapping ───────────────────────────────────────────────────
+-- Settings > Spacing > "Wrap IN lists at column" e.g. 60
+-- Expected: the IN list is aligned vertically if the line is too long.
+--
+--   select order_id
+--     from orders
+--    where status in ('pending'
+--                   , 'processing'
+--                   , 'awaiting_payment'
+--                   , 'on_hold'
+--                   , 'shipped'
+--                   )
+
+select order_id
+  from orders
+ where status in ('pending', 'processing', 'awaiting_payment', 'on_hold', 'shipped')
+
+-- ─── 22. CASE WHEN alignment ────────────────────────────────────────────────
+-- Settings > Structure > CASE = Expand + checkbox "Align THEN columns" ON
+-- Expected: THEN keywords aligned to the longest WHEN condition.
+--
+--   case
+--       when status = 'active'  then 'Active'
+--       when status = 'pending' then 'Processing'
+--       else                         'Unknown'
+--   end as label
+
+select order_id
+     , case when status = 'active'
+            then 'Active'
+            when status = 'pending'
+            then 'Processing'
+            else 'Unknown'
+       end as label
+  from orders
+
+-- ─── 23. Jinja/dbt support ──────────────────────────────────────────────────
+-- {{ expr }} and {# comment #} are protected; {% %} lines stay unchanged.
+-- Expected: SQL formatted correctly, Jinja tokens intact.
+{% set my_status = 'active' %}
+select order_id
+     , customer_id
+     , {{ amount_col }}
+     , {# inline jinja comment #} amount as total_amount
+  from {{ ref('orders') }}
+ where status = '{{ my_status }}'
+   and amount > 100
+
+-- ─── 23b. dbt FQDN conventions ───────────────────────────────────────────────
+-- Settings > FQDN: database = 'mydb', schema = 'dbo', qualify ON.
+-- {{ ref('orders') }} starts with '{' → NO qualification (correct behavior).
+-- Regular tables ARE qualified.
+
+select o.order_id
+     , c.name
+  from orders as o
+  join customers as c
+    on c.customer_id = o.customer_id
+
+-- ─── 24. Backtick-quoted identifiers (MySQL/Databricks) ─────────────────────
+-- A backtick-quoted identifier that happens to spell a reserved word, contain
+-- a space, or use non-default casing must be left completely untouched:
+-- no keyword-splitting, no case conversion, no line breaks inside it.
+
+select `Group`
+     , `Order Date`
+     , `from`
+  from `my table`
+ where `where flag` = 1
+
+-- ─── 25. Whitespace tidy: multi-space runs, fn-name glue, comma spacing ──────
+-- Expected: runs of spaces collapsed to one, "count (" -> "count(",
+-- "a,b" -> "a, b", but the NL number 1.000,00 and decimal(10,2) stay intact.
+
+select count(*) as n
+     , sum( amount ) as total
+  from t
+ where a = 1
+   and b in (1,2,3)
+   and price > 1.000,00
+
+-- ─── 26. Arithmetic and concat operator spacing ────────────────────────────
+-- Expected (spc_operators=Add): binary * / + - % and || get spaces, but
+-- SELECT *, t.*, count(*), unary -1, and Postgres -> / ->> are left alone.
+
+select price * qty as line_total
+     , first_name || ' ' || last_name as name
+     , -1 as neg
+     , sum(x) * 2 as dbl
+     , data->>'k' as j
+  from t
+ where amount * rate > 100
+   and x > -1
+
+-- ─── 27. Alias normalization: implicit column alias + table alias ───────────
+-- Expected (alias_op=Add): "sum(x) total" -> "sum(x) as total", "id x" ->
+-- "id as x", "end lbl" -> "end as lbl"; table refs "orders o" / "customers c"
+-- get "as". SELECT *, t.*, and "x is null" are left alone.
+
+select id as x
+     , sum(amount) as total
+     , upper(name) as nm
+     , case when a = 1
+            then 'y'
+            else 'n'
+       end as lbl
+  from orders as o
+  join customers as c
+    on c.id = o.customer_id
+
+-- ─── 28. BETWEEN ... AND stays on one line; NATURAL JOIN recognized ─────────
+-- Expected: the AND inside BETWEEN is not split off; NATURAL JOIN is treated
+-- as one keyword, not "natural" + "join".
+
+select a.id
+  from a
+natural join b
+ cross join c
+ where a.amount between 10 and 20
+   and a.status = 'ok'
+
+-- ─── 29. JOIN ... USING on its own line; SELECT DISTINCT ON (...) kept whole ──
+-- Expected: USING (...) breaks onto its own line aligned like ON; the
+-- "distinct on (...)" qualifier stays on the SELECT line, its "on" not split.
+
+select distinct on (a.customer_id) a.customer_id
+     , a.total
+  from a
+  join b
+ using (customer_id)
+  join c
+ using (region, year)
+
+-- ─── 30. Multi-item FROM list / GROUP BY / ORDER BY split comma-first ───────
+-- Expected: comma-style FROM tables, and multi-key GROUP BY / ORDER BY, each
+-- get one item per line aligned under the first, like the SELECT list.
+
+select a.id
+     , b.name
+     , count(*) as c
+  from orders as a
+     , customers as b
+ where a.cust_id = b.id
+ group by a.id
+        , b.name
+ order by c desc
+        , a.id asc
+
+-- ─── 31. Nested derived tables (subquery inside a subquery) ────────────────
+-- Expected: each inner SELECT is re-indented relative to its own parent,
+-- not left at the outer subquery's indentation.
+
+select x
+  from (select y as x
+          from (select z as y
+                  from t
+                 where z > 0) inner_t
+         where x < 100) outer_t
