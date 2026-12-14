@@ -22,7 +22,7 @@
 #include "SettingsWindow.h"
 
 #ifndef FORMATSQL_PORT_VERSION
-#define FORMATSQL_PORT_VERSION "1.0.0"
+#define FORMATSQL_PORT_VERSION "1.1.0"
 #endif
 #define FORMATSQL_UPSTREAM_VERSION "1.3.2.18"
 
