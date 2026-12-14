@@ -12,8 +12,8 @@ Quick Start
 FORMAT SQL
 ==========
 
-Format SQL (Ctrl+Alt+Shift+F)
------------------------------
+Format SQL (Control+Option+Shift+F)
+-----------------------------------
 Auto-formats SQL with proper spacing, casing and layout, according to your
 Settings.
 
@@ -77,7 +77,8 @@ Format on Save (On / Off)
 When on, automatically runs Format SQL every time you save a SQL file: a
 file with the extension .sql, or with the language set to SQL. Other files
 are never touched. Turning it on asks for confirmation, and it switches
-itself off again when Notepad++ restarts.
+itself off again when Nextpad++ restarts. Format on Save always formats
+the whole document, also when part of it is selected.
 
 
 PASTE LIST
@@ -107,6 +108,9 @@ with embedded quotes doubled automatically.
 NUMBER FORMAT
 =============
 Convert numbers between regional decimal / thousands-separator conventions.
+Only a separator between two digits changes, so "a, b" and "schema.table"
+are left alone. A list such as IN (1,2,3) counts as numbers too: select
+the values to convert first.
 
   NL -> EN            1.234,56   ->  1,234.56
   EN -> NL             1,234.56  ->  1.234,56
@@ -155,8 +159,12 @@ Convert between --, /* */ and # comment styles, or strip comments entirely.
   /* */  ->  --          /* total per customer */  ->  -- total per customer
   #  ->  --  (MySQL -> standard), and back
 
-Strip comments removes all comments — including standalone comment lines —
-while leaving the SQL itself untouched.
+A "#" directly followed by a name, such as the T-SQL temporary tables
+#orders and ##orders, is not a comment and is left alone.
+
+Strip comments removes -- and /* */ comments, and the lines that held only
+a comment, while leaving the SQL itself untouched. Run "# -> --" first to
+strip MySQL # comments too.
 
 
 DIALECTS
@@ -215,9 +223,12 @@ protected during formatting; {% ... %} lines are left unchanged.
 
 REQUIREMENTS
 ============
-Notepad++ 8.3 or later: 64-bit, 32-bit or ARM64.
+Nextpad++ 1.1 or later on macOS 11 or later (Apple Silicon and Intel).
+Commands inside the submenus can't be given a shortcut in the Shortcut
+Mapper yet; the commands at the top of the menu can.
 
 
 Plugin page (usage tips, screenshots): https://datamodder.com/utils/sql-formatter
 Updates and bug reports: see the project repository at
 https://github.com/dm-utils/formatsql
+macOS port: https://github.com/nextpad-plus-plus-plugins/FormatSQL.macos
